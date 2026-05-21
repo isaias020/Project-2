@@ -128,3 +128,83 @@ kable(
 **Explanation of Method:** We made two individual tracking lists from our main global table to sort out the worst-hit areas separately. The first tracking list sorts all countries from highest to lowest based on infections and the second list sorts them based on deaths. We used the basic head function to save just the top 100 entries on both side by side lists. Lastly, we combined these lists using their rank numbers to print out a single, clean table.
 
 **Analysis:** The table shows us that the total number of infections does not always predict how many people will die in a country. For example, some countries might appear very high on the infection list but sit much lower on the death list. This difference happens because every nation has different qualities of hospital systems and varying amounts of elderly citizens. Looking at both metrics side by side gives us a much more accurate view of how dangerous the pandemic was in each area.
+
+## Objective 3
+
+```{r, include=FALSE}
+library(lubridate)
+library(cowplot)
+
+# --- USPRT Role: United States Datasets ---
+us_cases_url <- "https://raw.githubusercontent.com/CSSEGISandData/COVID-19/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_confirmed_US.csv"
+us_deaths_url <- "https://raw.githubusercontent.com/CSSEGISandData/COVID-19/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_deaths_US.csv"
+us_cases_raw <- read_csv(us_cases_url)
+us_deaths_raw <- read_csv(us_deaths_url)
+```
+
+```{r, echo=TRUE}
+# --- Wrangle: California statewide totals ---
+ca_confirmed <- us_cases_raw %>%
+  filter(Province_State == "California") %>%
+  select(-UID, -iso2, -iso3, -code3, -FIPS, -Admin2,
+         -Lat, -Long_, -Combined_Key, -Country_Region, -Province_State) %>%
+  summarise(across(everything(), sum)) %>%
+  pivot_longer(everything(), names_to = "date", values_to = "confirmed") %>%
+  mutate(date = mdy(date))
+
+# --- Key dates ---
+sah_date            <- as.Date("2020-03-19")
+moderna_second_dose <- as.Date("2021-01-29")
+delta_dominant      <- as.Date("2021-05-11")
+omicron_dominant    <- as.Date("2021-11-26")
+
+# --- Plot 1: California statewide ---
+p1 <- ggplot(ca_confirmed, aes(x = date, y = confirmed)) +
+  geom_line(color = "navy", size = 0.8) +
+  geom_vline(xintercept = sah_date,            color = "darkgreen", linetype = "dashed") +
+  geom_vline(xintercept = moderna_second_dose, color = "darkgreen", linetype = "dashed") +
+  geom_vline(xintercept = delta_dominant,      color = "brown",     linetype = "dashed") +
+  geom_vline(xintercept = omicron_dominant,    color = "brown",     linetype = "dashed") +
+  annotate("text", x = sah_date,            y = max(ca_confirmed$confirmed) * 0.95, label = "SAH",           hjust = -0.1, size = 3.5) +
+  annotate("text", x = moderna_second_dose, y = max(ca_confirmed$confirmed) * 0.95, label = "EUA\n+6 weeks", hjust = -0.1, size = 3.5) +
+  annotate("text", x = delta_dominant,      y = max(ca_confirmed$confirmed) * 0.95, label = "Delta",         hjust = -0.1, size = 3.5) +
+  annotate("text", x = omicron_dominant,    y = max(ca_confirmed$confirmed) * 0.95, label = "Omicron",       hjust = -0.1, size = 3.5) +
+  labs(title = "COVID-19 confirmations in California", x = "Date", y = "Confirmations") +
+  theme_minimal() +
+  theme(plot.margin = margin(5, 10, 5, 30))
+
+# --- Wrangle: Top 3 California cities ---
+ca_cities <- us_cases_raw %>%
+  filter(Province_State == "California") %>%
+  select(Admin2, matches("^\\d")) %>%
+  pivot_longer(-Admin2, names_to = "date", values_to = "confirmed") %>%
+  mutate(date = mdy(date))
+
+top3_cities <- ca_cities %>%
+  filter(date == max(date)) %>%
+  slice_max(confirmed, n = 3) %>%
+  pull(Admin2)
+
+ca_top3 <- ca_cities %>% filter(Admin2 %in% top3_cities)
+
+# --- Plot 2: Top 3 cities ---
+p2 <- ggplot(ca_top3, aes(x = date, y = confirmed, color = Admin2)) +
+  geom_line(size = 0.8) +
+  geom_vline(xintercept = sah_date,            color = "darkgreen", linetype = "dashed") +
+  geom_vline(xintercept = moderna_second_dose, color = "darkgreen", linetype = "dashed") +
+  geom_vline(xintercept = delta_dominant,      color = "brown",     linetype = "dashed") +
+  geom_vline(xintercept = omicron_dominant,    color = "brown",     linetype = "dashed") +
+  scale_y_continuous(labels = scales::comma, breaks = seq(0, max(ca_top3$confirmed), by = 1000000)) +
+  labs(title = "Top 3 CA Cities — COVID-19 Confirmations",
+       x = "Date", y = "Cases", color = "City") +
+  theme_minimal() +
+  theme(plot.margin = margin(5, 10, 5, 30))
+
+# --- Combine plots ---
+plot_grid(p1, p2, ncol = 1, labels = c("A", "B"), label_x = 0, hjust = -3)
+```
+
+**Explanation of Method** To analyze California's COVID-19 trajectory, we first filtered the US confirmed cases dataset to only include rows belonging to California. Since the data contains individual counties, we summed all county values together to get a single statewide total for each date, then converted the date columns from wide format to long format using pivot_longer so that ggplot could read them properly. We identified the top three cities by filtering for the most recent date and selecting the three counties with the highest confirmed counts. Four key dates were then marked on both plots using vertical dashed lines to represent the California Stay at Home order, the Moderna second dose date, and the dates Delta and Omicron became the dominant strains in California. Finally, cowplot's plot_grid was used to arrange both scatter plots into a single grid for easy side by side comparison.
+
+**Analysis**
+ Looking at Plot A, confirmations remained relatively low through 2020 before rising sharply after the Delta and Omicron vertical lines, suggesting that new variants significantly accelerated the spread of the virus despite vaccine availability. Interestingly, the Moderna second dose line falls during a period of relatively stable case counts, which may reflect the short term effectiveness of the vaccine before new variants emerged. Plot B reinforces these same patterns at the city level, showing Los Angeles consistently leading in total confirmations by a wide margin due to its much larger population compared to San Diego and Orange. All three cities follow nearly identical trajectories in terms of timing, with their sharpest spikes occurring after the Omicron line in late 2021. Together these two plots allow us to compare how COVID-19 behaved at both the statewide and local level across the most significant events of the pandemic.
