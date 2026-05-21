@@ -1,0 +1,130 @@
+---
+title: "Project - 2"
+author: "Isaias Sanchez Saavedra, Jared Woolridge, Meadow Olivas"
+date: "2026-05-21"
+output: html_document
+---
+
+```{r, include=FALSE}
+
+library(tidyverse)
+library(leaflet)
+library(knitr)
+library(kableExtra)
+
+# --- WHO Role: Global Datasets ---
+g_cases_url <- "https://raw.githubusercontent.com/CSSEGISandData/COVID-19/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_confirmed_global.csv"
+g_deaths_url <- "https://raw.githubusercontent.com/CSSEGISandData/COVID-19/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_deaths_global.csv"
+
+g_cases_raw <- read_csv(g_cases_url)
+g_deaths_raw <- read_csv(g_deaths_url)
+
+
+```
+## Objective 1
+
+```{r, echo=TRUE}
+
+# We get the final column index number to capture the most recent date dynamically
+total_columns_g <- ncol(g_cases_raw)
+
+# We keep the main location columns and the single newest data column
+g_cases_clean <- g_cases_raw %>%
+  select(1:4, all_of(total_columns_g))
+
+# We now change the name of the final date column to a standard text name
+colnames(g_cases_clean)[5] <- "Cases"
+
+# Now we get the final column index number for the global deaths dataset
+total_columns_gd <- ncol(g_deaths_raw)
+
+# We keep the matching location tracks and the newest death column
+g_deaths_clean <- g_deaths_raw %>%
+  select(1:2, all_of(total_columns_gd))
+
+# We change the column heading to a clean uniform name
+colnames(g_deaths_clean)[3] <- "Deaths"
+
+# Now we merge the cases and deaths tables by matches in region name strings
+g_combined <- inner_join(g_cases_clean, g_deaths_clean, by = c("Province/State", "Country/Region"))
+
+# We now combine provinces together to find the overall sum and coordinate centers
+world_data <- g_combined %>%
+  group_by(`Country/Region`) %>%
+  summarize(
+    Total_Cases = sum(Cases, na.rm = TRUE),
+    Total_Deaths = sum(Deaths, na.rm = TRUE),
+    Mean_Lat = mean(Lat, na.rm = TRUE),
+    Mean_Long = mean(Long, na.rm = TRUE)
+  ) %>%
+  filter(!is.na(Mean_Lat) & !is.na(Mean_Long))
+
+# We calculate mathematical percentile cuts for high, middle, and low groups
+break_points <- quantile(world_data$Total_Cases, probs = c(0, 0.33, 0.66, 1), na.rm = TRUE)
+
+# Assign map display marker colors based on the numerical percentile group
+world_data <- world_data %>%
+  mutate(
+    Marker_Color = case_when(
+      Total_Cases <= break_points[2] ~ "blue",
+      Total_Cases <= break_points[3] ~ "gray",
+      TRUE ~ "red"
+    )
+  )
+
+# Build an interactive map with names and values linked inside popups
+leaflet(world_data) %>%
+  addTiles() %>%
+  addCircleMarkers(
+    lng = ~Mean_Long,
+    lat = ~Mean_Lat,
+    color = ~Marker_Color,
+    radius = 6,
+    fillOpacity = 0.7,
+    label = ~`Country/Region`,
+    popup = ~paste(
+      "Country:", `Country/Region`, "<br>",
+      "Cases:", Total_Cases, "<br>",
+      "Deaths:", Total_Deaths
+    )
+  )
+```
+**Explanation of Method:** We found the last column of the data table by using the simple counting function to check the total number of columns. Next, we extracted only the basic geography columns and the specific final date column. We merged the individual case records and death records together by matching their country rows. Finally, we split the infection totals into low, middle, and high groups using standard percentile steps to pick our map colors.
+
+**Analysis:** This map shows us exactly where COVID-19 spread the most across the entire world. We can see that massive geographic regions like the United States, Europe, and India are full with red markers. This tells us that population size and global travel networks likely helped the virus spread faster in these major hubs. Smaller islands and isolated nations mostly have blue or gray markers, which proves that separation helped keep their numbers much lower.
+
+## Objective 2
+
+```{r, echo=TRUE}
+# We selected the country and case numbers, sorted from high to low, and saved top 100
+top_cases <- world_data %>%
+  select(`Country/Region`, Total_Cases) %>%
+  arrange(desc(Total_Cases)) %>%
+  head(100) %>%
+  mutate(Rank = row_number())
+
+# We select country and death numbers, sort from high to low, and save top 100
+top_deaths <- world_data %>%
+  select(`Country/Region`, Total_Deaths) %>%
+  arrange(desc(Total_Deaths)) %>%
+  head(100) %>%
+  mutate(Rank = row_number())
+
+# We then joined both sorted lists together based on identical rank index positions
+hotspots_table <- inner_join(top_cases, top_deaths, by = "Rank")
+
+# Filtered out duplicate rows and kept columns arranged side-by-side
+hotspots_table <- hotspots_table %>%
+  select(Rank, `Country/Region.x`, Total_Cases, `Country/Region.y`, Total_Deaths)
+
+# Output a formatted grid list inside the final web report
+kable(
+  hotspots_table,
+  col.names = c("Rank", "Country", "Count", "Country", "Count"),
+  format = "html"
+) %>%
+  kable_styling()
+```
+**Explanation of Method:** We made two individual tracking lists from our main global table to sort out the worst-hit areas separately. The first tracking list sorts all countries from highest to lowest based on infections and the second list sorts them based on deaths. We used the basic head function to save just the top 100 entries on both side by side lists. Lastly, we combined these lists using their rank numbers to print out a single, clean table.
+
+**Analysis:** The table shows us that the total number of infections does not always predict how many people will die in a country. For example, some countries might appear very high on the infection list but sit much lower on the death list. This difference happens because every nation has different qualities of hospital systems and varying amounts of elderly citizens. Looking at both metrics side by side gives us a much more accurate view of how dangerous the pandemic was in each area.
