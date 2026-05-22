@@ -215,3 +215,56 @@ plot_grid(p1, p2, ncol = 1, labels = c("A", "B"), label_x = 0, hjust = -3)
 **Analysis** Looking at Plot A, confirmations remained relatively low through 2020 before rising sharply after the Delta and Omicron vertical lines, suggesting that new variants significantly accelerated the spread of the virus despite vaccine availability. Interestingly, the Moderna second dose line falls during a period of relatively stable case counts, which may reflect the short term effectiveness of the vaccine before new variants emerged. Plot B reinforces these same patterns at the city level, showing Los Angeles consistently leading in total confirmations by a wide margin due to its much larger population compared to San Diego and Orange. All three cities follow nearly identical trajectories in terms of timing, with their sharpest spikes occurring after the Omicron line in late 2021. Together these two plots allow us to compare how COVID-19 behaved at both the statewide and local level across the most significant events of the pandemic.
 
 
+# Objective 4 
+
+```{r, echo=TRUE}
+# Capture column size counts for both target processing blocks
+total_cols_cases <- ncol(us_cases_raw)
+total_cols_deaths <- ncol(us_deaths_raw)
+
+# Clean up the case dataset using select 
+latest_cases_us <- us_cases_raw %>%
+  select(Admin2, Province_State, all_of(total_cols_cases))
+
+# Re-title the final date column tracking case totals to a clean variable name
+colnames(latest_cases_us)[3] <- "Cases"
+
+# Clean up the death dataset using select
+latest_deaths_us <- us_deaths_raw %>%
+  select(Admin2, Province_State, Population, all_of(total_cols_deaths))
+
+# Re-title the final date column tracking death totals to a clean variable name
+colnames(latest_deaths_us)[4] <- "Deaths"
+
+# Combine both target sets into one joined cross reference sheet
+us_county_totals <- inner_join(latest_cases_us, latest_deaths_us, by = c("Admin2", "Province_State"))
+
+# Filter out empty values and zero values 
+us_county_filtered <- us_county_totals %>%
+  filter(Population > 0 & Cases > 0 & Deaths > 0)
+
+# Build the population vs infection scatter plot using base 10 adjustments
+plot_pop_cases <- ggplot(us_county_filtered, aes(x = Population, y = Cases)) +
+  geom_point(color = "purple") +
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(title = "Population vs Cases Log Scale", x = "Population", y = "Cases")
+
+# Build the infection vs death scatter plot using base 10 adjustments
+plot_cases_deaths <- ggplot(us_county_filtered, aes(x = Cases, y = Deaths)) +
+  geom_point(color = "red") +
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(title = "Cases vs Deaths Log Scale", x = "Cases", y = "Deaths")
+
+# Output the two generated layouts in a single row layout side-by-side
+plot_grid(plot_pop_cases, plot_cases_deaths, nrow = 1)
+
+```
+
+
+***Explanation of Method***
+We connected our processed United States confirmation records directly to our domestic mortality records by matching corresponding county name variables using a standard relational join. We then applied a strict subset filter to scrub out any geographic regions displaying zero counts for either population size, total infections, or verified deaths to ensure our logarithmic conversion math would not fail. Finally, we plotted these clean variables against one another using a base-ten exponential layout to construct two separate side-by-side scatter plots.
+
+***Analysis***
+The resulting charts demonstrate a powerful, positive linear relationship when our pandemic tracking variables are viewed through a logarithmic lens. This straight-line pattern proves that a county's total numbers of positive test results and confirmed fatalities are directly driven by its baseline community population density. Because these metrics scale so predictably, massive population hubs like Los Angeles County inevitably experienced massive caseload curves compared to smaller, rural geographic areas.
