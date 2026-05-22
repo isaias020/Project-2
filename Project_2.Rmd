@@ -5,6 +5,9 @@ date: "2026-05-21"
 output: html_document
 ---
 
+***Link to GitHub Repository:*** 
+https://github.com/isaias020/Project-2.git
+
 ```{r, include=FALSE}
 
 library(tidyverse)
@@ -21,6 +24,7 @@ g_deaths_raw <- read_csv(g_deaths_url)
 
 
 ```
+
 ## Objective 1
 
 ```{r, echo=TRUE}
@@ -89,6 +93,7 @@ leaflet(world_data) %>%
     )
   )
 ```
+
 **Explanation of Method:** We found the last column of the data table by using the simple counting function to check the total number of columns. Next, we extracted only the basic geography columns and the specific final date column. We merged the individual case records and death records together by matching their country rows. Finally, we split the infection totals into low, middle, and high groups using standard percentile steps to pick our map colors.
 
 **Analysis:** This map shows us exactly where COVID-19 spread the most across the entire world. We can see that massive geographic regions like the United States, Europe, and India are full with red markers. This tells us that population size and global travel networks likely helped the virus spread faster in these major hubs. Smaller islands and isolated nations mostly have blue or gray markers, which proves that separation helped keep their numbers much lower.
@@ -125,6 +130,7 @@ kable(
 ) %>%
   kable_styling()
 ```
+
 **Explanation of Method:** We made two individual tracking lists from our main global table to sort out the worst-hit areas separately. The first tracking list sorts all countries from highest to lowest based on infections and the second list sorts them based on deaths. We used the basic head function to save just the top 100 entries on both side by side lists. Lastly, we combined these lists using their rank numbers to print out a single, clean table.
 
 **Analysis:** The table shows us that the total number of infections does not always predict how many people will die in a country. For example, some countries might appear very high on the infection list but sit much lower on the death list. This difference happens because every nation has different qualities of hospital systems and varying amounts of elderly citizens. Looking at both metrics side by side gives us a much more accurate view of how dangerous the pandemic was in each area.
@@ -206,5 +212,6 @@ plot_grid(p1, p2, ncol = 1, labels = c("A", "B"), label_x = 0, hjust = -3)
 
 **Explanation of Method** To analyze California's COVID-19 trajectory, we first filtered the US confirmed cases dataset to only include rows belonging to California. Since the data contains individual counties, we summed all county values together to get a single statewide total for each date, then converted the date columns from wide format to long format using pivot_longer so that ggplot could read them properly. We identified the top three cities by filtering for the most recent date and selecting the three counties with the highest confirmed counts. Four key dates were then marked on both plots using vertical dashed lines to represent the California Stay at Home order, the Moderna second dose date, and the dates Delta and Omicron became the dominant strains in California. Finally, cowplot's plot_grid was used to arrange both scatter plots into a single grid for easy side by side comparison.
 
-**Analysis**
- Looking at Plot A, confirmations remained relatively low through 2020 before rising sharply after the Delta and Omicron vertical lines, suggesting that new variants significantly accelerated the spread of the virus despite vaccine availability. Interestingly, the Moderna second dose line falls during a period of relatively stable case counts, which may reflect the short term effectiveness of the vaccine before new variants emerged. Plot B reinforces these same patterns at the city level, showing Los Angeles consistently leading in total confirmations by a wide margin due to its much larger population compared to San Diego and Orange. All three cities follow nearly identical trajectories in terms of timing, with their sharpest spikes occurring after the Omicron line in late 2021. Together these two plots allow us to compare how COVID-19 behaved at both the statewide and local level across the most significant events of the pandemic.
+**Analysis** Looking at Plot A, confirmations remained relatively low through 2020 before rising sharply after the Delta and Omicron vertical lines, suggesting that new variants significantly accelerated the spread of the virus despite vaccine availability. Interestingly, the Moderna second dose line falls during a period of relatively stable case counts, which may reflect the short term effectiveness of the vaccine before new variants emerged. Plot B reinforces these same patterns at the city level, showing Los Angeles consistently leading in total confirmations by a wide margin due to its much larger population compared to San Diego and Orange. All three cities follow nearly identical trajectories in terms of timing, with their sharpest spikes occurring after the Omicron line in late 2021. Together these two plots allow us to compare how COVID-19 behaved at both the statewide and local level across the most significant events of the pandemic.
+
+
